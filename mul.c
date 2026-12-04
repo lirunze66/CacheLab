@@ -22,6 +22,39 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int i, j, k, kk, ii, jj, c, a;
+    int t[8];
+
+    if (N % 8 != 0 || M % 8 != 0) {          /* 保底：非 8 倍数走朴素 */
+        for (i = 0; i < N; i++)
+            for (j = 0; j < N; j++) {
+                a = 0;
+                for (k = 0; k < M; k++)
+                    a += A[i][k] * B[k][j];
+                C[i][j] = a;
+            }
+        return;
+    }
+
+    for (kk = 0; kk < M; kk += 8)            /* ① k 的块最外层：B 才能复用 */
+        for (ii = 0; ii < N; ii += 8)
+            for (jj = 0; jj < N; jj += 8)
+                for (i = ii; i < ii + 8; i++) {
+                    if (kk == 0) {                    /* ② 第一次：清零 */
+                        for (c = 0; c < 8; c++)
+                            t[c] = 0;
+                    } else {                          /* 后面：接着部分和 */
+                        for (c = 0; c < 8; c++)
+                            t[c] = C[i][jj + c];
+                    }
+                    for (k = kk; k < kk + 8; k++) {
+                        a = A[i][k];                  /* ③ 读一个 A，用 8 次 */
+                        for (c = 0; c < 8; c++)
+                            t[c] += a * B[k][jj + c]; /* ④ 累加在手里 */
+                    }
+                    for (c = 0; c < 8; c++)
+                        C[i][jj + c] = t[c];          /* ⑤ 一行只写回一次 */
+                }
 }
 
 /*

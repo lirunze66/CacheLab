@@ -58,8 +58,41 @@ static void usage(const char *prog)
  */
 static void access_cache(uint64_t addr)
 {
-    (void)addr;
-    (void)tick;
+    uint64_t set_mask = (s == 0) ? (uint64_t)0 : (((uint64_t)1 << s) - 1);
+    uint64_t index = (addr >> b) & set_mask;
+    uint64_t tag = (s + b >= 64) ? (uint64_t)0 : (addr >> (s + b));
+    line_t *set = cache + (size_t)index * E;
+    int i, empty = -1, victim = 0;
+
+    for (i = 0; i < E; i++) {
+        if (!set[i].valid) {
+            if (empty < 0)
+                empty = i;
+            continue;
+        }
+        if (set[i].tag == tag) {
+            hits++;
+            set[i].last_used = ++tick;
+            if (verbose)
+                printf(" hit");
+            return;
+        }
+    }
+
+    misses++;
+    if (empty >= 0) {
+        victim = empty;
+    } else {
+        for (i = 1; i < E; i++)
+            if (set[i].last_used < set[victim].last_used)
+                victim = i;
+        evictions++;
+    }
+    set[victim].valid = 1;
+    set[victim].tag = tag;
+    set[victim].last_used = ++tick;
+    if (verbose)
+        printf(empty >= 0 ? " miss" : " miss eviction");
 }
 
 /* replay - run every data access in the trace through the cache */
